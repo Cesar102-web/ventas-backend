@@ -1,6 +1,6 @@
 const express = require('express');
 const cors = require('cors');
-const sqlite3 = require('sqlite3').verbose();
+const { Pool } = require('pg');
 const ExcelJS = require('exceljs');
 
 const app = express();
@@ -8,60 +8,78 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static('public'));
 
-const db = new sqlite3.Database('./ventas.db');
+// Conexión permanente a PostgreSQL usando la variable de entorno DATABASE_URL
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: { rejectUnauthorized: false }
+});
 
-db.run(`
+// Crear la tabla automáticamente si no existe
+pool.query(`
   CREATE TABLE IF NOT EXISTS ventas (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    fecha TEXT NOT NULL,
-    tipo TEXT NOT NULL CHECK (tipo IN ('Producto', 'Servicio')),
-    concepto TEXT NOT NULL,
+    id SERIAL PRIMARY KEY,
+    fecha DATE NOT NULL,
+    tipo VARCHAR(20) NOT NULL CHECK (tipo IN ('Producto', 'Servicio')),
+    concepto VARCHAR(200) NOT NULL,
     cantidad INTEGER NOT NULL,
-    precio_unitario REAL NOT NULL,
-    total REAL NOT NULL,
-    creado_en DATETIME DEFAULT CURRENT_TIMESTAMP
+    precio_unitario NUMERIC(10, 2) NOT NULL,
+    total NUMERIC(10, 2) NOT NULL,
+    creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   )
-`);
+`).catch(err => console.error('Error creando tabla:', err));
 
-app.post('/api/ventas', (req, res) => {
-  const { fecha, tipo, concepto, cantidad, precio_unitario } = req.body;
-  const total = Number(cantidad) * Number(precio_unitario);
-  const sql = `
-    INSERT INTO ventas (fecha, tipo, concepto, cantidad, precio_unitario, total)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `;
-  db.run(sql, [fecha, tipo, concepto, cantidad, precio_unitario, total], function (err) {
-    if (err) return res.status(500).json({ error: err.message });
-    res.status(201).json({ id: this.lastID, fecha, tipo, concepto, cantidad, precio_unitario, total });
-  });
+// 1. Registrar una venta
+app.post('/api/ventas', async (req, res) => {
+  try {
+    const { fecha, tipo, concepto, cantidad, precio_unitario } = req.body;
+    const total = Number(cantidad) * Number(precio_unitario);
+    const result = await pool.query(
+      `INSERT INTO ventas (fecha, tipo, concepto, cantidad, precio_unitario, total)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [fecha, tipo, concepto, cantidad, precio_unitario, total]
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
-app.get('/api/ventas', (req, res) => {
-  const { inicio, fin } = req.query;
-  let sql = 'SELECT * FROM ventas';
-  const params = [];
-  if (inicio && fin) {
-    sql += ' WHERE fecha BETWEEN ? AND ?';
-    params.push(inicio, fin);
+// 2. Listar ventas (con filtro opcional por fechas)
+app.get('/api/ventas', async (req, res) => {
+  try {
+    const { inicio, fin } = req.query;
+    let sql = 'SELECT id, TO_CHAR(fecha, \'YYYY-MM-DD\') AS fecha, tipo, concepto, cantidad, precio_unitario, total FROM ventas';
+    const params = [];
+
+    if (inicio && fin) {
+      sql += ' WHERE fecha BETWEEN $1 AND $2';
+      params.push(inicio, fin);
+    }
+    sql += ' ORDER BY fecha DESC, id DESC';
+
+    const result = await pool.query(sql, params);
+    res.json(result.rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
-  sql += ' ORDER BY fecha DESC, id DESC';
-  db.all(sql, params, (err, rows) => {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json(rows);
-  });
 });
 
-app.get('/api/ventas/excel', (req, res) => {
-  const { inicio, fin } = req.query;
-  let sql = 'SELECT fecha, tipo, concepto, cantidad, precio_unitario, total FROM ventas';
-  const params = [];
-  if (inicio && fin) {
-    sql += ' WHERE fecha BETWEEN ? AND ?';
-    params.push(inicio, fin);
-  }
-  sql += ' ORDER BY fecha DESC, id DESC';
-  db.all(sql, params, async (err, rows) => {
-    if (err) return res.status(500).json({ error: err.message });
+// 3. Descargar Excel filtrado por fechas
+app.get('/api/ventas/excel', async (req, res) => {
+  try {
+    const { inicio, fin } = req.query;
+    let sql = 'SELECT TO_CHAR(fecha, \'YYYY-MM-DD\') AS fecha, tipo, concepto, cantidad, precio_unitario, total FROM ventas';
+    const params = [];
+
+    if (inicio && fin) {
+      sql += ' WHERE fecha BETWEEN $1 AND $2';
+      params.push(inicio, fin);
+    }
+    sql += ' ORDER BY fecha DESC, id DESC';
+
+    const result = await pool.query(sql, params);
+    const rows = result.rows;
+
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Ventas');
     sheet.columns = [
@@ -72,19 +90,26 @@ app.get('/api/ventas/excel', (req, res) => {
       { header: 'Precio Unitario', key: 'precio_unitario', width: 16 },
       { header: 'Total', key: 'total', width: 16 },
     ];
+
     sheet.getRow(1).font = { bold: true };
     rows.forEach((row) => sheet.addRow(row));
+
     const totalGeneral = rows.reduce((sum, r) => sum + Number(r.total), 0);
     const totalRow = sheet.addRow({ concepto: 'TOTAL GENERAL', total: totalGeneral });
     totalRow.font = { bold: true };
+
     const nombreArchivo = inicio && fin ? `ventas_${inicio}_a_${fin}.xlsx` : 'ventas_todas.xlsx';
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${nombreArchivo}"`);
+
     await workbook.xlsx.write(res);
     res.end();
-  });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
-app.listen(3000, () => {
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
   console.log(`Servidor corriendo en el puerto ${PORT}`);
 });
