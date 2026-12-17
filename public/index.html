@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Sistema de Ventas</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 30px auto; padding: 0 15px; background: #f7f8fa; }
+    h1 { color: #222; }
+    .card { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    input, select, button { padding: 8px 10px; font-size: 14px; border: 1px solid #ccc; border-radius: 4px; }
+    button { background: #0d6efd; color: #fff; border: none; cursor: pointer; }
+    button.excel { background: #198754; }
+    button.limpiar { background: #6c757d; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border-bottom: 1px solid #e5e5e5; padding: 10px; text-align: left; }
+    th { background: #f1f3f5; }
+    .total { font-weight: bold; text-align: right; margin-top: 10px; font-size: 16px; }
+  </style>
+</head>
+<body>
+  <h1>Registro de Ventas</h1>
+
+  <!-- Formulario de registro -->
+  <div class="card">
+    <h3>Nueva Venta</h3>
+    <form id="formVenta" class="grid">
+      <input type="date" id="fecha" required />
+      <select id="tipo" required>
+        <option value="Producto">Producto</option>
+        <option value="Servicio">Servicio</option>
+      </select>
+      <input type="text" id="concepto" placeholder="Producto o servicio" required />
+      <input type="number" id="cantidad" placeholder="Cantidad" min="1" value="1" required />
+      <input type="number" id="precio_unitario" placeholder="Precio unitario" step="0.01" min="0" required />
+      <button type="submit">Guardar</button>
+    </form>
+  </div>
+
+  <!-- Filtros y descarga -->
+  <div class="card">
+    <h3>Filtrar y Exportar</h3>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+      <label>Desde: <input type="date" id="inicio" /></label>
+      <label>Hasta: <input type="date" id="fin" /></label>
+      <button type="button" onclick="cargarVentas()">Filtrar</button>
+      <button type="button" class="limpiar" onclick="limpiarFiltro()">Ver todo</button>
+      <button type="button" class="excel" onclick="descargarExcel()">Descargar Excel</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Tipo</th>
+          <th>Concepto</th>
+          <th>Cant.</th>
+          <th>P. Unitario</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody id="tablaVentas"></tbody>
+    </table>
+    <div class="total" id="totalGeneral">Total: S/ 0.00</div>
+  </div>
+
+  <script>
+    const API = const API = '/api/ventas';
+    document.getElementById('fecha').valueAsDate = new Date();
+
+    document.getElementById('formVenta').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const venta = {
+        fecha: document.getElementById('fecha').value,
+        tipo: document.getElementById('tipo').value,
+        concepto: document.getElementById('concepto').value,
+        cantidad: Number(document.getElementById('cantidad').value),
+        precio_unitario: Number(document.getElementById('precio_unitario').value)
+      };
+
+      await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(venta)
+      });
+
+      e.target.reset();
+      document.getElementById('fecha').valueAsDate = new Date();
+      document.getElementById('cantidad').value = 1;
+      cargarVentas();
+    });
+
+    async function cargarVentas() {
+      const inicio = document.getElementById('inicio').value;
+      const fin = document.getElementById('fin').value;
+      const url = (inicio && fin) ? `${API}?inicio=${inicio}&fin=${fin}` : API;
+
+      const res = await fetch(url);
+      const ventas = await res.json();
+
+      const tbody = document.getElementById('tablaVentas');
+      tbody.innerHTML = '';
+      let suma = 0;
+
+      ventas.forEach(v => {
+        suma += Number(v.total);
+        tbody.innerHTML += `
+          <tr>
+            <td>${v.fecha}</td>
+            <td>${v.tipo}</td>
+            <td>${v.concepto}</td>
+            <td>${v.cantidad}</td>
+            <td>S/ ${Number(v.precio_unitario).toFixed(2)}</td>
+            <td>S/ ${Number(v.total).toFixed(2)}</td>
+          </tr>
+        `;
+      });
+
+      document.getElementById('totalGeneral').textContent = `Total: S/ ${suma.toFixed(2)}`;
+    }
+
+    function limpiarFiltro() {
+      document.getElementById('inicio').value = '';
+      document.getElementById('fin').value = '';
+      cargarVentas();
+    }
+
+    function descargarExcel() {
+      const inicio = document.getElementById('inicio').value;
+      const fin = document.getElementById('fin').value;
+      const url = (inicio && fin) ? `${API}/excel?inicio=${inicio}&fin=${fin}` : `${API}/excel`;
+      window.location.href = url;
+    }
+
+    cargarVentas();
+  </script>
+</body>
+</html>
