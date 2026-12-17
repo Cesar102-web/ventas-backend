@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sistema de Ventas</title>
   <style>
     body { font-family: Arial, sans-serif; max-width: 900px; margin: 30px auto; padding: 0 15px; background: #f7f8fa; }
@@ -65,8 +66,18 @@
   </div>
 
   <script>
-    const API = const API = '/api/ventas';
-    document.getElementById('fecha').valueAsDate = new Date();
+    // Ruta relativa para que funcione en Render y en local
+    const API = '/api/ventas';
+
+    function ponerFechaHoy() {
+      const hoy = new Date();
+      const anio = hoy.getFullYear();
+      const mes = String(hoy.getMonth() + 1).padStart(2, '0');
+      const dia = String(hoy.getDate()).padStart(2, '0');
+      document.getElementById('fecha').value = `${anio}-${mes}-${dia}`;
+    }
+
+    ponerFechaHoy();
 
     document.getElementById('formVenta').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -78,16 +89,26 @@
         precio_unitario: Number(document.getElementById('precio_unitario').value)
       };
 
-      await fetch(API, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(venta)
-      });
+      try {
+        const res = await fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(venta)
+        });
 
-      e.target.reset();
-      document.getElementById('fecha').valueAsDate = new Date();
-      document.getElementById('cantidad').value = 1;
-      cargarVentas();
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          alert('Error al guardar: ' + (errData.error || res.statusText));
+          return;
+        }
+
+        e.target.reset();
+        ponerFechaHoy();
+        document.getElementById('cantidad').value = 1;
+        cargarVentas();
+      } catch (err) {
+        alert('Error de conexión con el servidor: ' + err.message);
+      }
     });
 
     async function cargarVentas() {
@@ -95,28 +116,33 @@
       const fin = document.getElementById('fin').value;
       const url = (inicio && fin) ? `${API}?inicio=${inicio}&fin=${fin}` : API;
 
-      const res = await fetch(url);
-      const ventas = await res.json();
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('No se pudieron cargar las ventas');
+        const ventas = await res.json();
 
-      const tbody = document.getElementById('tablaVentas');
-      tbody.innerHTML = '';
-      let suma = 0;
+        const tbody = document.getElementById('tablaVentas');
+        tbody.innerHTML = '';
+        let suma = 0;
 
-      ventas.forEach(v => {
-        suma += Number(v.total);
-        tbody.innerHTML += `
-          <tr>
-            <td>${v.fecha}</td>
-            <td>${v.tipo}</td>
-            <td>${v.concepto}</td>
-            <td>${v.cantidad}</td>
-            <td>S/ ${Number(v.precio_unitario).toFixed(2)}</td>
-            <td>S/ ${Number(v.total).toFixed(2)}</td>
-          </tr>
-        `;
-      });
+        ventas.forEach(v => {
+          suma += Number(v.total);
+          tbody.innerHTML += `
+            <tr>
+              <td>${v.fecha}</td>
+              <td>${v.tipo}</td>
+              <td>${v.concepto}</td>
+              <td>${v.cantidad}</td>
+              <td>S/ ${Number(v.precio_unitario).toFixed(2)}</td>
+              <td>S/ ${Number(v.total).toFixed(2)}</td>
+            </tr>
+          `;
+        });
 
-      document.getElementById('totalGeneral').textContent = `Total: S/ ${suma.toFixed(2)}`;
+        document.getElementById('totalGeneral').textContent = `Total: S/ ${suma.toFixed(2)}`;
+      } catch (err) {
+        console.error(err);
+      }
     }
 
     function limpiarFiltro() {
