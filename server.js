@@ -190,7 +190,12 @@ app.get('/api/ventas/excel', requiereAuth, async (req, res) => {
   }
 });
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
+// Ruta ligera para mantener despierto el servidor (no gasta base de datos)
+app.get('/ping', (req, res) => {
+  res.status(200).send('OK');
+});
+
+const PORT = process.env.PORT || 10000;
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`Servidor corriendo en el puerto ${PORT}`);
 });
