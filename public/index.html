@@ -77,7 +77,7 @@
     }
 
     .topbar-inner {
-      max-width: 1040px;
+      max-width: 1100px;
       margin: 0 auto;
       display: flex;
       justify-content: space-between;
@@ -110,14 +110,14 @@
     }
 
     .container {
-      max-width: 1040px;
+      max-width: 1100px;
       margin: 24px auto;
       padding: 0 16px;
     }
 
     .card {
       background: var(--card);
-      padding: 22px 24px;
+      padding: 20px 24px;
       border-radius: 12px;
       box-shadow: 0 2px 10px rgba(0,0,0,0.05);
       margin-bottom: 20px;
@@ -132,12 +132,56 @@
       padding-bottom: 10px;
     }
 
-    .grid {
+    /* Grid de 6 columnas alineado para Nueva Venta */
+    .form-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      grid-template-columns: 145px 125px 1fr 90px 130px 120px;
       gap: 12px;
       align-items: end;
     }
+
+    @media (max-width: 860px) {
+      .form-grid {
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      }
+    }
+
+    /* KPIs */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 10px;
+      padding: 16px 20px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+
+    .kpi-card.green { border-left-color: var(--accent-green); }
+    .kpi-card.amber { border-left-color: var(--accent-amber); }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-top: 6px;
+    }
+
+    .kpi-card.green .kpi-value { color: var(--accent-green); }
 
     .field {
       display: flex;
@@ -221,10 +265,7 @@
       font-size: 12px;
     }
 
-    /* --- ESTILOS EDICIÓN INLINE --- */
-    tr.editando {
-      background: #fffbeb !important;
-    }
+    tr.editando { background: #fffbeb !important; }
 
     .inline-input {
       padding: 6px 8px;
@@ -253,17 +294,20 @@
       gap: 10px;
       flex-wrap: wrap;
       align-items: end;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
     }
 
-    .table-wrap {
-      overflow-x: auto;
+    .filters-bar .search-field {
+      flex: 1;
+      min-width: 180px;
     }
+
+    .table-wrap { overflow-x: auto; }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 640px;
+      min-width: 680px;
     }
 
     th, td {
@@ -280,9 +324,7 @@
       font-size: 13px;
     }
 
-    tbody tr:hover {
-      background: #f8fafc;
-    }
+    tbody tr:hover { background: #f8fafc; }
 
     .badge {
       display: inline-block;
@@ -325,6 +367,28 @@
       color: var(--muted);
       padding: 20px;
     }
+
+    /* Toast notification */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #1e293b;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+      z-index: 1000;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.25s, transform 0.25s;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.success { background: var(--accent-green); }
+    .toast.error { background: var(--accent-red); }
   </style>
 </head>
 <body>
@@ -370,7 +434,7 @@
       <!-- Formulario de nueva venta -->
       <div class="card">
         <h3>Nueva Venta</h3>
-        <form id="formVenta" class="grid">
+        <form id="formVenta" class="form-grid">
           <div class="field">
             <label for="fecha">Fecha</label>
             <input type="date" id="fecha" required />
@@ -391,19 +455,45 @@
             <input type="number" id="cantidad" placeholder="1" min="1" value="1" required />
           </div>
           <div class="field">
-            <label for="precio_unitario">Precio unitario (S/)</label>
+            <label for="precio_unitario">P. Unitario (S/)</label>
             <input type="number" id="precio_unitario" placeholder="0.00" step="0.01" min="0" required />
           </div>
-          <div class="field">
-            <button type="submit" id="btnGuardar">Guardar</button>
-          </div>
+          <button type="submit" id="btnGuardar">Guardar</button>
         </form>
+      </div>
+
+      <!-- Tarjetas de resumen (KPIs) -->
+      <div class="kpi-grid">
+        <div class="kpi-card green">
+          <div class="kpi-label">Total del periodo</div>
+          <div class="kpi-value" id="kpiTotal">S/ 0.00</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Cantidad de ventas</div>
+          <div class="kpi-value" id="kpiCantidad">0</div>
+        </div>
+        <div class="kpi-card amber">
+          <div class="kpi-label">Productos / Servicios</div>
+          <div class="kpi-value" id="kpiDesglose" style="font-size:19px;">0 Prod. / 0 Serv.</div>
+        </div>
       </div>
 
       <!-- Filtros y tabla -->
       <div class="card">
         <h3>Historial de Ventas y Exportación</h3>
         <div class="filters-bar">
+          <div class="field search-field">
+            <label for="buscar">Buscar concepto</label>
+            <input type="text" id="buscar" placeholder="Ej: molde, reparación..." oninput="renderTabla()" />
+          </div>
+          <div class="field" style="width:130px;">
+            <label for="filtroTipo">Tipo</label>
+            <select id="filtroTipo" onchange="renderTabla()">
+              <option value="Todos">Todos</option>
+              <option value="Producto">Producto</option>
+              <option value="Servicio">Servicio</option>
+            </select>
+          </div>
           <div class="field">
             <label for="inicio">Desde</label>
             <input type="date" id="inicio" />
@@ -414,7 +504,7 @@
           </div>
           <button type="button" onclick="cargarVentas()">Filtrar</button>
           <button type="button" class="limpiar" onclick="limpiarFiltro()">Ver todo</button>
-          <button type="button" class="excel" onclick="descargarExcel()">Descargar Excel</button>
+          <button type="button" class="excel" onclick="descargarExcel()">Excel</button>
         </div>
 
         <div class="table-wrap">
@@ -439,10 +529,24 @@
     </main>
   </div>
 
+  <!-- Notificación Toast -->
+  <div id="toast" class="toast"></div>
+
   <script>
     const API = '/api/ventas';
     let ventasCache = [];
     let editandoId = null;
+    let toastTimer = null;
+
+    function mostrarToast(mensaje, tipo = 'success') {
+      const el = document.getElementById('toast');
+      el.textContent = mensaje;
+      el.className = `toast show ${tipo}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.className = 'toast';
+      }, 2800);
+    }
 
     function getToken() {
       return localStorage.getItem('token_ventas');
@@ -512,7 +616,7 @@
       const venta = {
         fecha: document.getElementById('fecha').value,
         tipo: document.getElementById('tipo').value,
-        concepto: document.getElementById('concepto').value,
+        concepto: document.getElementById('concepto').value.trim(),
         cantidad: Number(document.getElementById('cantidad').value),
         precio_unitario: Number(document.getElementById('precio_unitario').value)
       };
@@ -526,19 +630,19 @@
         if (res.status === 401) return cerrarSesion();
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          alert('Error al guardar: ' + (errData.error || res.statusText));
+          mostrarToast('Error al guardar: ' + (errData.error || res.statusText), 'error');
           return;
         }
         e.target.reset();
         document.getElementById('cantidad').value = 1;
         ponerFechaHoy();
+        mostrarToast('Venta registrada correctamente');
         cargarVentas();
       } catch (err) {
-        alert('Error de conexión: ' + err.message);
+        mostrarToast('Error de conexión con el servidor', 'error');
       }
     });
 
-    // Activar edición en la misma fila
     function iniciarEdicion(id) {
       editandoId = id;
       renderTabla();
@@ -547,6 +651,13 @@
     function cancelarEdicion() {
       editandoId = null;
       renderTabla();
+    }
+
+    // Cálculo en vivo mientras se edita una fila
+    function actualizarTotalInline(id) {
+      const cant = Number(document.getElementById(`edit-cantidad-${id}`).value) || 0;
+      const precio = Number(document.getElementById(`edit-precio-${id}`).value) || 0;
+      document.getElementById(`edit-total-${id}`).textContent = `S/ ${(cant * precio).toFixed(2)}`;
     }
 
     async function guardarEdicionInline(id) {
@@ -559,7 +670,7 @@
       };
 
       if (!venta.fecha || !venta.concepto || venta.cantidad < 1 || venta.precio_unitario < 0) {
-        alert('Verifica que todos los campos tengan valores válidos.');
+        mostrarToast('Verifica que todos los campos tengan valores válidos', 'error');
         return;
       }
 
@@ -572,13 +683,14 @@
         if (res.status === 401) return cerrarSesion();
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          alert('Error al actualizar: ' + (errData.error || res.statusText));
+          mostrarToast('Error al actualizar: ' + (errData.error || res.statusText), 'error');
           return;
         }
         editandoId = null;
+        mostrarToast('Venta actualizada');
         cargarVentas();
       } catch (err) {
-        alert('Error de conexión: ' + err.message);
+        mostrarToast('Error de conexión con el servidor', 'error');
       }
     }
 
@@ -591,28 +703,45 @@
         });
         if (res.status === 401) return cerrarSesion();
         if (!res.ok) {
-          alert('No se pudo eliminar la venta');
+          mostrarToast('No se pudo eliminar la venta', 'error');
           return;
         }
+        mostrarToast('Venta eliminada');
         cargarVentas();
       } catch (err) {
-        alert('Error de conexión: ' + err.message);
+        mostrarToast('Error de conexión con el servidor', 'error');
       }
     }
 
     function renderTabla() {
       const tbody = document.getElementById('tablaVentas');
+      const textoBuscar = document.getElementById('buscar').value.trim().toLowerCase();
+      const tipoFiltro = document.getElementById('filtroTipo').value;
+
+      const filtradas = ventasCache.filter(v => {
+        const coincideTexto = v.concepto.toLowerCase().includes(textoBuscar);
+        const coincideTipo = tipoFiltro === 'Todos' || v.tipo === tipoFiltro;
+        return coincideTexto && coincideTipo;
+      });
+
       tbody.innerHTML = '';
       let suma = 0;
+      let countProd = 0;
+      let countServ = 0;
 
-      if (ventasCache.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty-msg">No hay ventas registradas para mostrar.</td></tr>`;
+      if (filtradas.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-msg">No hay ventas que coincidan con la búsqueda.</td></tr>`;
         document.getElementById('totalGeneral').textContent = 'Total: S/ 0.00';
+        document.getElementById('kpiTotal').textContent = 'S/ 0.00';
+        document.getElementById('kpiCantidad').textContent = '0';
+        document.getElementById('kpiDesglose').textContent = '0 Prod. / 0 Serv.';
         return;
       }
 
-      ventasCache.forEach(v => {
+      filtradas.forEach(v => {
         suma += Number(v.total);
+        if (v.tipo === 'Producto') countProd++;
+        else countServ++;
 
         if (v.id === editandoId) {
           tbody.innerHTML += `
@@ -625,9 +754,9 @@
                 </select>
               </td>
               <td><input type="text" id="edit-concepto-${v.id}" class="inline-input" value="${v.concepto.replace(/"/g, '&quot;')}" /></td>
-              <td><input type="number" id="edit-cantidad-${v.id}" class="inline-input" min="1" value="${v.cantidad}" style="width:70px;" /></td>
-              <td><input type="number" id="edit-precio-${v.id}" class="inline-input" step="0.01" min="0" value="${Number(v.precio_unitario).toFixed(2)}" style="width:90px;" /></td>
-              <td><strong>S/ ${Number(v.total).toFixed(2)}</strong></td>
+              <td><input type="number" id="edit-cantidad-${v.id}" class="inline-input" min="1" value="${v.cantidad}" style="width:70px;" oninput="actualizarTotalInline(${v.id})" /></td>
+              <td><input type="number" id="edit-precio-${v.id}" class="inline-input" step="0.01" min="0" value="${Number(v.precio_unitario).toFixed(2)}" style="width:90px;" oninput="actualizarTotalInline(${v.id})" /></td>
+              <td><strong id="edit-total-${v.id}">S/ ${Number(v.total).toFixed(2)}</strong></td>
               <td>
                 <div class="acciones">
                   <button type="button" class="guardar-inline" onclick="guardarEdicionInline(${v.id})">Guardar</button>
@@ -658,6 +787,9 @@
       });
 
       document.getElementById('totalGeneral').textContent = `Total: S/ ${suma.toFixed(2)}`;
+      document.getElementById('kpiTotal').textContent = `S/ ${suma.toFixed(2)}`;
+      document.getElementById('kpiCantidad').textContent = filtradas.length;
+      document.getElementById('kpiDesglose').textContent = `${countProd} Prod. / ${countServ} Serv.`;
     }
 
     async function cargarVentas() {
@@ -679,6 +811,8 @@
     }
 
     function limpiarFiltro() {
+      document.getElementById('buscar').value = '';
+      document.getElementById('filtroTipo').value = 'Todos';
       document.getElementById('inicio').value = '';
       document.getElementById('fin').value = '';
       cargarVentas();
