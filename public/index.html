@@ -3,94 +3,414 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sistema de Ventas</title>
+  <title>HMR Mold Plast - Sistema de Ventas</title>
+  <link rel="icon" type="image/png" href="/logo.png" />
   <style>
-    body { font-family: Arial, sans-serif; max-width: 960px; margin: 30px auto; padding: 0 15px; background: #f7f8fa; color: #222; }
-    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
-    .card { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 20px; }
-    .login-card { max-width: 360px; margin: 80px auto; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-    .stack { display: flex; flex-direction: column; gap: 12px; }
-    input, select, button { padding: 8px 10px; font-size: 14px; border: 1px solid #ccc; border-radius: 4px; }
-    button { background: #0d6efd; color: #fff; border: none; cursor: pointer; }
-    button:hover { opacity: 0.92; }
-    button.excel { background: #198754; }
-    button.limpiar { background: #6c757d; }
-    button.editar { background: #f59e0b; color: #111; padding: 5px 8px; font-size: 12px; }
-    button.eliminar { background: #dc3545; padding: 5px 8px; font-size: 12px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    th, td { border-bottom: 1px solid #e5e5e5; padding: 10px 8px; text-align: left; }
-    th { background: #f1f3f5; }
+    :root {
+      --primary: #1b2a73;       /* Azul HMR */
+      --primary-hover: #142058;
+      --accent-green: #009640;  /* Verde HMR */
+      --accent-red: #dc3545;    /* Rojo HMR */
+      --accent-amber: #f59e0b;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    /* --- VISTA LOGIN --- */
+    .login-wrapper {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+    }
+
+    .login-card {
+      background: var(--card);
+      width: 100%;
+      max-width: 400px;
+      padding: 36px 30px;
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(27, 42, 115, 0.12);
+      border-top: 5px solid var(--primary);
+      text-align: center;
+    }
+
+    .login-logo {
+      max-width: 170px;
+      height: auto;
+      margin-bottom: 12px;
+    }
+
+    .login-card h2 {
+      margin: 0 0 4px;
+      color: var(--primary);
+      font-size: 22px;
+    }
+
+    .login-subtitle {
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* --- VISTA APP --- */
+    .topbar {
+      background: var(--card);
+      border-bottom: 3px solid var(--primary);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      padding: 12px 24px;
+    }
+
+    .topbar-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand img {
+      height: 48px;
+      width: auto;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: 18px;
+      color: var(--primary);
+      line-height: 1.2;
+    }
+
+    .brand-text span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 24px auto;
+      padding: 0 16px;
+    }
+
+    .card {
+      background: var(--card);
+      padding: 22px 24px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+      margin-bottom: 20px;
+      border: 1px solid var(--border);
+    }
+
+    .card h3 {
+      margin: 0 0 16px;
+      color: var(--primary);
+      font-size: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      text-align: left;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    input, select {
+      padding: 10px 12px;
+      font-size: 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      width: 100%;
+      background: #fff;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(27, 42, 115, 0.12);
+    }
+
+    button {
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    button:hover { background: var(--primary-hover); }
+    button:active { transform: scale(0.98); }
+
+    button.excel { background: var(--accent-green); }
+    button.excel:hover { background: #007a34; }
+
+    button.limpiar { background: #64748b; }
+    button.limpiar:hover { background: #475569; }
+
+    button.salir {
+      background: transparent;
+      color: var(--accent-red);
+      border: 1px solid var(--accent-red);
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+    button.salir:hover {
+      background: var(--accent-red);
+      color: #fff;
+    }
+
+    button.editar {
+      background: var(--accent-amber);
+      color: #111;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    button.eliminar {
+      background: var(--accent-red);
+      color: #fff;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .filters-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: end;
+      margin-bottom: 14px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 640px;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 12px 10px;
+      text-align: left;
+      font-size: 14px;
+    }
+
+    th {
+      background: #f8fafc;
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    tbody tr:hover {
+      background: #f8fafc;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-producto { background: #e0e7ff; color: #1b2a73; }
+    .badge-servicio { background: #dcfce7; color: #166534; }
+
     .acciones { display: flex; gap: 6px; }
-    .total { font-weight: bold; text-align: right; margin-top: 12px; font-size: 16px; }
-    .oculto { display: none; }
-    .error-msg { color: #dc3545; font-size: 13px; margin: 0; }
+
+    .total-bar {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 2px solid var(--border);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .oculto { display: none !important; }
+
+    .error-msg {
+      color: var(--accent-red);
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      margin: 0;
+    }
+
+    .empty-msg {
+      text-align: center;
+      color: var(--muted);
+      padding: 20px;
+    }
   </style>
 </head>
 <body>
 
   <!-- Pantalla de Login -->
-  <div id="vistaLogin" class="card login-card">
-    <h2 style="margin-top:0;">Iniciar Sesión</h2>
-    <form id="formLogin" class="stack">
-      <input type="text" id="loginUser" placeholder="Usuario" required />
-      <input type="password" id="loginPass" placeholder="Contraseña" required />
-      <p id="loginError" class="error-msg oculto"></p>
-      <button type="submit">Entrar</button>
-    </form>
+  <div id="vistaLogin" class="login-wrapper">
+    <div class="login-card">
+      <img src="/logo.png" alt="Logo HMR Mold Plast" class="login-logo" />
+      <h2>Bienvenido</h2>
+      <p class="login-subtitle">Sistema de Control de Ventas</p>
+
+      <form id="formLogin" class="stack">
+        <div class="field">
+          <label for="loginUser">Usuario</label>
+          <input type="text" id="loginUser" placeholder="Ingresa tu usuario" required />
+        </div>
+        <div class="field">
+          <label for="loginPass">Contraseña</label>
+          <input type="password" id="loginPass" placeholder="Ingresa tu contraseña" required />
+        </div>
+        <p id="loginError" class="error-msg oculto"></p>
+        <button type="submit" style="margin-top:6px;">Iniciar Sesión</button>
+      </form>
+    </div>
   </div>
 
   <!-- Pantalla Principal -->
   <div id="vistaApp" class="oculto">
-    <div class="header">
-      <h1 style="margin:0;">Registro de Ventas</h1>
-      <button type="button" class="limpiar" onclick="cerrarSesion()">Cerrar sesión</button>
-    </div>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <img src="/logo.png" alt="Logo HMR Mold Plast" />
+          <div class="brand-text">
+            <h1>HMR Mold Plast</h1>
+            <span>Control y Registro de Ventas</span>
+          </div>
+        </div>
+        <button type="button" class="salir" onclick="cerrarSesion()">Cerrar sesión</button>
+      </div>
+    </header>
 
-    <!-- Formulario de registro / edición -->
-    <div class="card">
-      <h3 id="tituloForm" style="margin-top:0;">Nueva Venta</h3>
-      <form id="formVenta" class="grid">
-        <input type="date" id="fecha" required />
-        <select id="tipo" required>
-          <option value="Producto">Producto</option>
-          <option value="Servicio">Servicio</option>
-        </select>
-        <input type="text" id="concepto" placeholder="Producto o servicio" required />
-        <input type="number" id="cantidad" placeholder="Cantidad" min="1" value="1" required />
-        <input type="number" id="precio_unitario" placeholder="Precio unitario" step="0.01" min="0" required />
-        <button type="submit" id="btnGuardar">Guardar</button>
-        <button type="button" id="btnCancelar" class="limpiar oculto" onclick="cancelarEdicion()">Cancelar</button>
-      </form>
-    </div>
-
-    <!-- Filtros y descarga -->
-    <div class="card">
-      <h3 style="margin-top:0;">Filtrar y Exportar</h3>
-      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-        <label>Desde: <input type="date" id="inicio" /></label>
-        <label>Hasta: <input type="date" id="fin" /></label>
-        <button type="button" onclick="cargarVentas()">Filtrar</button>
-        <button type="button" class="limpiar" onclick="limpiarFiltro()">Ver todo</button>
-        <button type="button" class="excel" onclick="descargarExcel()">Descargar Excel</button>
+    <main class="container">
+      <!-- Formulario de registro / edición -->
+      <div class="card">
+        <h3 id="tituloForm">Nueva Venta</h3>
+        <form id="formVenta" class="grid">
+          <div class="field">
+            <label for="fecha">Fecha</label>
+            <input type="date" id="fecha" required />
+          </div>
+          <div class="field">
+            <label for="tipo">Tipo</label>
+            <select id="tipo" required>
+              <option value="Producto">Producto</option>
+              <option value="Servicio">Servicio</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="concepto">Concepto</label>
+            <input type="text" id="concepto" placeholder="Producto o servicio" required />
+          </div>
+          <div class="field">
+            <label for="cantidad">Cantidad</label>
+            <input type="number" id="cantidad" placeholder="1" min="1" value="1" required />
+          </div>
+          <div class="field">
+            <label for="precio_unitario">Precio unitario (S/)</label>
+            <input type="number" id="precio_unitario" placeholder="0.00" step="0.01" min="0" required />
+          </div>
+          <div class="field" style="flex-direction:row; gap:8px;">
+            <button type="submit" id="btnGuardar" style="flex:1;">Guardar</button>
+            <button type="button" id="btnCancelar" class="limpiar oculto" onclick="cancelarEdicion()">Cancelar</button>
+          </div>
+        </form>
       </div>
 
-      <table>
-        <thead>
-          <tr>
-            <th>Fecha</th>
-            <th>Tipo</th>
-            <th>Concepto</th>
-            <th>Cant.</th>
-            <th>P. Unitario</th>
-            <th>Total</th>
-            <th>Acciones</th>
-          </tr>
-        </thead>
-        <tbody id="tablaVentas"></tbody>
-      </table>
-      <div class="total" id="totalGeneral">Total: S/ 0.00</div>
-    </div>
+      <!-- Filtros y tabla -->
+      <div class="card">
+        <h3>Historial de Ventas y Exportación</h3>
+        <div class="filters-bar">
+          <div class="field">
+            <label for="inicio">Desde</label>
+            <input type="date" id="inicio" />
+          </div>
+          <div class="field">
+            <label for="fin">Hasta</label>
+            <input type="date" id="fin" />
+          </div>
+          <button type="button" onclick="cargarVentas()">Filtrar</button>
+          <button type="button" class="limpiar" onclick="limpiarFiltro()">Ver todo</button>
+          <button type="button" class="excel" onclick="descargarExcel()">Descargar Excel</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Tipo</th>
+                <th>Concepto</th>
+                <th>Cant.</th>
+                <th>P. Unitario</th>
+                <th>Total</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tablaVentas"></tbody>
+          </table>
+        </div>
+
+        <div class="total-bar" id="totalGeneral">Total: S/ 0.00</div>
+      </div>
+    </main>
   </div>
 
   <script>
@@ -131,7 +451,6 @@
       document.getElementById('loginPass').value = '';
     }
 
-    // Login
     document.getElementById('formLogin').addEventListener('submit', async (e) => {
       e.preventDefault();
       const errorEl = document.getElementById('loginError');
@@ -160,7 +479,6 @@
       }
     });
 
-    // Crear o editar venta
     document.getElementById('formVenta').addEventListener('submit', async (e) => {
       e.preventDefault();
       const venta = {
@@ -252,16 +570,23 @@
         tbody.innerHTML = '';
         let suma = 0;
 
+        if (ventasCache.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="empty-msg">No hay ventas registradas para mostrar.</td></tr>`;
+          document.getElementById('totalGeneral').textContent = 'Total: S/ 0.00';
+          return;
+        }
+
         ventasCache.forEach(v => {
           suma += Number(v.total);
+          const badgeClass = v.tipo === 'Producto' ? 'badge-producto' : 'badge-servicio';
           tbody.innerHTML += `
             <tr>
               <td>${v.fecha}</td>
-              <td>${v.tipo}</td>
+              <td><span class="badge ${badgeClass}">${v.tipo}</span></td>
               <td>${v.concepto}</td>
               <td>${v.cantidad}</td>
               <td>S/ ${Number(v.precio_unitario).toFixed(2)}</td>
-              <td>S/ ${Number(v.total).toFixed(2)}</td>
+              <td><strong>S/ ${Number(v.total).toFixed(2)}</strong></td>
               <td>
                 <div class="acciones">
                   <button type="button" class="editar" onclick="iniciarEdicion(${v.id})">Editar</button>
@@ -295,7 +620,6 @@
       window.location.href = `${API}/excel?${params.toString()}`;
     }
 
-    // Al abrir la página, verificar si ya hay sesión iniciada
     if (getToken()) {
       mostrarApp();
     }
