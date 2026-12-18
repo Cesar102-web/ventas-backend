@@ -5,69 +5,109 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sistema de Ventas</title>
   <style>
-    body { font-family: Arial, sans-serif; max-width: 900px; margin: 30px auto; padding: 0 15px; background: #f7f8fa; }
-    h1 { color: #222; }
+    body { font-family: Arial, sans-serif; max-width: 960px; margin: 30px auto; padding: 0 15px; background: #f7f8fa; color: #222; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
     .card { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 20px; }
+    .login-card { max-width: 360px; margin: 80px auto; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .stack { display: flex; flex-direction: column; gap: 12px; }
     input, select, button { padding: 8px 10px; font-size: 14px; border: 1px solid #ccc; border-radius: 4px; }
     button { background: #0d6efd; color: #fff; border: none; cursor: pointer; }
+    button:hover { opacity: 0.92; }
     button.excel { background: #198754; }
     button.limpiar { background: #6c757d; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    th, td { border-bottom: 1px solid #e5e5e5; padding: 10px; text-align: left; }
+    button.editar { background: #f59e0b; color: #111; padding: 5px 8px; font-size: 12px; }
+    button.eliminar { background: #dc3545; padding: 5px 8px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border-bottom: 1px solid #e5e5e5; padding: 10px 8px; text-align: left; }
     th { background: #f1f3f5; }
-    .total { font-weight: bold; text-align: right; margin-top: 10px; font-size: 16px; }
+    .acciones { display: flex; gap: 6px; }
+    .total { font-weight: bold; text-align: right; margin-top: 12px; font-size: 16px; }
+    .oculto { display: none; }
+    .error-msg { color: #dc3545; font-size: 13px; margin: 0; }
   </style>
 </head>
 <body>
-  <h1>Registro de Ventas</h1>
 
-  <!-- Formulario de registro -->
-  <div class="card">
-    <h3>Nueva Venta</h3>
-    <form id="formVenta" class="grid">
-      <input type="date" id="fecha" required />
-      <select id="tipo" required>
-        <option value="Producto">Producto</option>
-        <option value="Servicio">Servicio</option>
-      </select>
-      <input type="text" id="concepto" placeholder="Producto o servicio" required />
-      <input type="number" id="cantidad" placeholder="Cantidad" min="1" value="1" required />
-      <input type="number" id="precio_unitario" placeholder="Precio unitario" step="0.01" min="0" required />
-      <button type="submit">Guardar</button>
+  <!-- Pantalla de Login -->
+  <div id="vistaLogin" class="card login-card">
+    <h2 style="margin-top:0;">Iniciar Sesión</h2>
+    <form id="formLogin" class="stack">
+      <input type="text" id="loginUser" placeholder="Usuario" required />
+      <input type="password" id="loginPass" placeholder="Contraseña" required />
+      <p id="loginError" class="error-msg oculto"></p>
+      <button type="submit">Entrar</button>
     </form>
   </div>
 
-  <!-- Filtros y descarga -->
-  <div class="card">
-    <h3>Filtrar y Exportar</h3>
-    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-      <label>Desde: <input type="date" id="inicio" /></label>
-      <label>Hasta: <input type="date" id="fin" /></label>
-      <button type="button" onclick="cargarVentas()">Filtrar</button>
-      <button type="button" class="limpiar" onclick="limpiarFiltro()">Ver todo</button>
-      <button type="button" class="excel" onclick="descargarExcel()">Descargar Excel</button>
+  <!-- Pantalla Principal -->
+  <div id="vistaApp" class="oculto">
+    <div class="header">
+      <h1 style="margin:0;">Registro de Ventas</h1>
+      <button type="button" class="limpiar" onclick="cerrarSesion()">Cerrar sesión</button>
     </div>
 
-    <table>
-      <thead>
-        <tr>
-          <th>Fecha</th>
-          <th>Tipo</th>
-          <th>Concepto</th>
-          <th>Cant.</th>
-          <th>P. Unitario</th>
-          <th>Total</th>
-        </tr>
-      </thead>
-      <tbody id="tablaVentas"></tbody>
-    </table>
-    <div class="total" id="totalGeneral">Total: S/ 0.00</div>
+    <!-- Formulario de registro / edición -->
+    <div class="card">
+      <h3 id="tituloForm" style="margin-top:0;">Nueva Venta</h3>
+      <form id="formVenta" class="grid">
+        <input type="date" id="fecha" required />
+        <select id="tipo" required>
+          <option value="Producto">Producto</option>
+          <option value="Servicio">Servicio</option>
+        </select>
+        <input type="text" id="concepto" placeholder="Producto o servicio" required />
+        <input type="number" id="cantidad" placeholder="Cantidad" min="1" value="1" required />
+        <input type="number" id="precio_unitario" placeholder="Precio unitario" step="0.01" min="0" required />
+        <button type="submit" id="btnGuardar">Guardar</button>
+        <button type="button" id="btnCancelar" class="limpiar oculto" onclick="cancelarEdicion()">Cancelar</button>
+      </form>
+    </div>
+
+    <!-- Filtros y descarga -->
+    <div class="card">
+      <h3 style="margin-top:0;">Filtrar y Exportar</h3>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <label>Desde: <input type="date" id="inicio" /></label>
+        <label>Hasta: <input type="date" id="fin" /></label>
+        <button type="button" onclick="cargarVentas()">Filtrar</button>
+        <button type="button" class="limpiar" onclick="limpiarFiltro()">Ver todo</button>
+        <button type="button" class="excel" onclick="descargarExcel()">Descargar Excel</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Tipo</th>
+            <th>Concepto</th>
+            <th>Cant.</th>
+            <th>P. Unitario</th>
+            <th>Total</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tablaVentas"></tbody>
+      </table>
+      <div class="total" id="totalGeneral">Total: S/ 0.00</div>
+    </div>
   </div>
 
   <script>
-    // Ruta relativa para que funcione en Render y en local
     const API = '/api/ventas';
+    let ventasCache = [];
+    let editandoId = null;
+
+    function getToken() {
+      return localStorage.getItem('token_ventas');
+    }
+
+    function headersAuth() {
+      return {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${getToken()}`
+      };
+    }
 
     function ponerFechaHoy() {
       const hoy = new Date();
@@ -77,8 +117,50 @@
       document.getElementById('fecha').value = `${anio}-${mes}-${dia}`;
     }
 
-    ponerFechaHoy();
+    function mostrarApp() {
+      document.getElementById('vistaLogin').classList.add('oculto');
+      document.getElementById('vistaApp').classList.remove('oculto');
+      ponerFechaHoy();
+      cargarVentas();
+    }
 
+    function cerrarSesion() {
+      localStorage.removeItem('token_ventas');
+      document.getElementById('vistaApp').classList.add('oculto');
+      document.getElementById('vistaLogin').classList.remove('oculto');
+      document.getElementById('loginPass').value = '';
+    }
+
+    // Login
+    document.getElementById('formLogin').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorEl = document.getElementById('loginError');
+      errorEl.classList.add('oculto');
+
+      const usuario = document.getElementById('loginUser').value.trim();
+      const password = document.getElementById('loginPass').value;
+
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ usuario, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errorEl.textContent = data.error || 'Error al iniciar sesión';
+          errorEl.classList.remove('oculto');
+          return;
+        }
+        localStorage.setItem('token_ventas', data.token);
+        mostrarApp();
+      } catch (err) {
+        errorEl.textContent = 'Error de conexión con el servidor';
+        errorEl.classList.remove('oculto');
+      }
+    });
+
+    // Crear o editar venta
     document.getElementById('formVenta').addEventListener('submit', async (e) => {
       e.preventDefault();
       const venta = {
@@ -89,27 +171,71 @@
         precio_unitario: Number(document.getElementById('precio_unitario').value)
       };
 
+      const url = editandoId ? `${API}/${editandoId}` : API;
+      const method = editandoId ? 'PUT' : 'POST';
+
       try {
-        const res = await fetch(API, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+        const res = await fetch(url, {
+          method,
+          headers: headersAuth(),
           body: JSON.stringify(venta)
         });
-
+        if (res.status === 401) return cerrarSesion();
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
           alert('Error al guardar: ' + (errData.error || res.statusText));
           return;
         }
-
-        e.target.reset();
-        ponerFechaHoy();
-        document.getElementById('cantidad').value = 1;
+        cancelarEdicion();
         cargarVentas();
       } catch (err) {
-        alert('Error de conexión con el servidor: ' + err.message);
+        alert('Error de conexión: ' + err.message);
       }
     });
+
+    function iniciarEdicion(id) {
+      const v = ventasCache.find(item => item.id === id);
+      if (!v) return;
+      editandoId = id;
+      document.getElementById('tituloForm').textContent = 'Editar Venta';
+      document.getElementById('btnGuardar').textContent = 'Actualizar';
+      document.getElementById('btnCancelar').classList.remove('oculto');
+
+      document.getElementById('fecha').value = v.fecha;
+      document.getElementById('tipo').value = v.tipo;
+      document.getElementById('concepto').value = v.concepto;
+      document.getElementById('cantidad').value = v.cantidad;
+      document.getElementById('precio_unitario').value = v.precio_unitario;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelarEdicion() {
+      editandoId = null;
+      document.getElementById('formVenta').reset();
+      document.getElementById('tituloForm').textContent = 'Nueva Venta';
+      document.getElementById('btnGuardar').textContent = 'Guardar';
+      document.getElementById('btnCancelar').classList.add('oculto');
+      document.getElementById('cantidad').value = 1;
+      ponerFechaHoy();
+    }
+
+    async function eliminarVenta(id) {
+      if (!confirm('¿Seguro que deseas eliminar esta venta?')) return;
+      try {
+        const res = await fetch(`${API}/${id}`, {
+          method: 'DELETE',
+          headers: headersAuth()
+        });
+        if (res.status === 401) return cerrarSesion();
+        if (!res.ok) {
+          alert('No se pudo eliminar la venta');
+          return;
+        }
+        cargarVentas();
+      } catch (err) {
+        alert('Error de conexión: ' + err.message);
+      }
+    }
 
     async function cargarVentas() {
       const inicio = document.getElementById('inicio').value;
@@ -117,15 +243,16 @@
       const url = (inicio && fin) ? `${API}?inicio=${inicio}&fin=${fin}` : API;
 
       try {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error('No se pudieron cargar las ventas');
-        const ventas = await res.json();
+        const res = await fetch(url, { headers: headersAuth() });
+        if (res.status === 401) return cerrarSesion();
+        if (!res.ok) throw new Error('Error al cargar ventas');
 
+        ventasCache = await res.json();
         const tbody = document.getElementById('tablaVentas');
         tbody.innerHTML = '';
         let suma = 0;
 
-        ventas.forEach(v => {
+        ventasCache.forEach(v => {
           suma += Number(v.total);
           tbody.innerHTML += `
             <tr>
@@ -135,6 +262,12 @@
               <td>${v.cantidad}</td>
               <td>S/ ${Number(v.precio_unitario).toFixed(2)}</td>
               <td>S/ ${Number(v.total).toFixed(2)}</td>
+              <td>
+                <div class="acciones">
+                  <button type="button" class="editar" onclick="iniciarEdicion(${v.id})">Editar</button>
+                  <button type="button" class="eliminar" onclick="eliminarVenta(${v.id})">Eliminar</button>
+                </div>
+              </td>
             </tr>
           `;
         });
@@ -154,11 +287,18 @@
     function descargarExcel() {
       const inicio = document.getElementById('inicio').value;
       const fin = document.getElementById('fin').value;
-      const url = (inicio && fin) ? `${API}/excel?inicio=${inicio}&fin=${fin}` : `${API}/excel`;
-      window.location.href = url;
+      const params = new URLSearchParams({ token: getToken() });
+      if (inicio && fin) {
+        params.set('inicio', inicio);
+        params.set('fin', fin);
+      }
+      window.location.href = `${API}/excel?${params.toString()}`;
     }
 
-    cargarVentas();
+    // Al abrir la página, verificar si ya hay sesión iniciada
+    if (getToken()) {
+      mostrarApp();
+    }
   </script>
 </body>
 </html>

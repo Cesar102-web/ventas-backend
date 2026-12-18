@@ -2,19 +2,54 @@ const express = require('express');
 const cors = require('cors');
 const { Pool } = require('pg');
 const ExcelJS = require('exceljs');
+const crypto = require('crypto');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 app.use(express.static('public'));
 
-// Conexión permanente a PostgreSQL usando la variable de entorno DATABASE_URL
+// Credenciales desde variables de entorno (con valores por defecto para pruebas locales)
+const ADMIN_USER = process.env.ADMIN_USER || 'admin';
+const ADMIN_PASS = process.env.ADMIN_PASS || '123456';
+const AUTH_SECRET = process.env.AUTH_SECRET || 'cambia-esta-clave-secreta-en-render';
+
+// Generar token simple firmado con HMAC-SHA256
+function generarToken(usuario) {
+  const payload = Buffer.from(JSON.stringify({ user: usuario, exp: Date.now() + 1000 * 60 * 60 * 24 * 7 })).toString('base64url'); // 7 días
+  const firma = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
+  return `${payload}.${firma}`;
+}
+
+function verificarToken(token) {
+  if (!token) return null;
+  const partes = token.split('.');
+  if (partes.length !== 2) return null;
+  const [payload, firma] = partes;
+  const firmaEsperada = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
+  if (firma !== firmaEsperada) return null;
+  const datos = JSON.parse(Buffer.from(payload, 'base64url').toString());
+  if (Date.now() > datos.exp) return null;
+  return datos;
+}
+
+// Middleware para proteger las rutas de /api/ventas
+function requiereAuth(req, res, next) {
+  const authHeader = req.headers.authorization || '';
+  const tokenHeader = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  const token = tokenHeader || req.query.token; // query param para descargar Excel
+  if (!verificarToken(token)) {
+    return res.status(401).json({ error: 'No autorizado. Inicia sesión nuevamente.' });
+  }
+  next();
+}
+
+// Conexión a PostgreSQL
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false }
 });
 
-// Crear la tabla automáticamente si no existe
 pool.query(`
   CREATE TABLE IF NOT EXISTS ventas (
     id SERIAL PRIMARY KEY,
@@ -28,8 +63,19 @@ pool.query(`
   )
 `).catch(err => console.error('Error creando tabla:', err));
 
+// --- LOGIN ---
+app.post('/api/login', (req, res) => {
+  const { usuario, password } = req.body;
+  if (usuario === ADMIN_USER && password === ADMIN_PASS) {
+    return res.json({ token: generarToken(usuario), usuario });
+  }
+  res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
+});
+
+// --- RUTAS PROTEGIDAS ---
+
 // 1. Registrar una venta
-app.post('/api/ventas', async (req, res) => {
+app.post('/api/ventas', requiereAuth, async (req, res) => {
   try {
     const { fecha, tipo, concepto, cantidad, precio_unitario } = req.body;
     const total = Number(cantidad) * Number(precio_unitario);
@@ -44,11 +90,11 @@ app.post('/api/ventas', async (req, res) => {
   }
 });
 
-// 2. Listar ventas (con filtro opcional por fechas)
-app.get('/api/ventas', async (req, res) => {
+// 2. Listar ventas
+app.get('/api/ventas', requiereAuth, async (req, res) => {
   try {
     const { inicio, fin } = req.query;
-    let sql = 'SELECT id, TO_CHAR(fecha, \'YYYY-MM-DD\') AS fecha, tipo, concepto, cantidad, precio_unitario, total FROM ventas';
+    let sql = "SELECT id, TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha, tipo, concepto, cantidad, precio_unitario, total FROM ventas";
     const params = [];
 
     if (inicio && fin) {
@@ -64,11 +110,46 @@ app.get('/api/ventas', async (req, res) => {
   }
 });
 
-// 3. Descargar Excel filtrado por fechas
-app.get('/api/ventas/excel', async (req, res) => {
+// 3. Editar una venta
+app.put('/api/ventas/:id', requiereAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { fecha, tipo, concepto, cantidad, precio_unitario } = req.body;
+    const total = Number(cantidad) * Number(precio_unitario);
+    const result = await pool.query(
+      `UPDATE ventas
+       SET fecha = $1, tipo = $2, concepto = $3, cantidad = $4, precio_unitario = $5, total = $6
+       WHERE id = $7 RETURNING *`,
+      [fecha, tipo, concepto, cantidad, precio_unitario, total, id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Venta no encontrada' });
+    }
+    res.json(result.rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 4. Eliminar una venta
+app.delete('/api/ventas/:id', requiereAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const result = await pool.query('DELETE FROM ventas WHERE id = $1 RETURNING id', [id]);
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Venta no encontrada' });
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 5. Descargar Excel
+app.get('/api/ventas/excel', requiereAuth, async (req, res) => {
   try {
     const { inicio, fin } = req.query;
-    let sql = 'SELECT TO_CHAR(fecha, \'YYYY-MM-DD\') AS fecha, tipo, concepto, cantidad, precio_unitario, total FROM ventas';
+    let sql = "SELECT TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha, tipo, concepto, cantidad, precio_unitario, total FROM ventas";
     const params = [];
 
     if (inicio && fin) {
