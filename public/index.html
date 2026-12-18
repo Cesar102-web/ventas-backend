@@ -221,6 +221,33 @@
       font-size: 12px;
     }
 
+    /* --- ESTILOS EDICIÓN INLINE --- */
+    tr.editando {
+      background: #fffbeb !important;
+    }
+
+    .inline-input {
+      padding: 6px 8px;
+      font-size: 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      width: 100%;
+    }
+
+    button.guardar-inline {
+      background: var(--accent-green);
+      color: #fff;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    button.cancelar-inline {
+      background: #64748b;
+      color: #fff;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
     .filters-bar {
       display: flex;
       gap: 10px;
@@ -340,9 +367,9 @@
     </header>
 
     <main class="container">
-      <!-- Formulario de registro / edición -->
+      <!-- Formulario de nueva venta -->
       <div class="card">
-        <h3 id="tituloForm">Nueva Venta</h3>
+        <h3>Nueva Venta</h3>
         <form id="formVenta" class="grid">
           <div class="field">
             <label for="fecha">Fecha</label>
@@ -367,9 +394,8 @@
             <label for="precio_unitario">Precio unitario (S/)</label>
             <input type="number" id="precio_unitario" placeholder="0.00" step="0.01" min="0" required />
           </div>
-          <div class="field" style="flex-direction:row; gap:8px;">
-            <button type="submit" id="btnGuardar" style="flex:1;">Guardar</button>
-            <button type="button" id="btnCancelar" class="limpiar oculto" onclick="cancelarEdicion()">Cancelar</button>
+          <div class="field">
+            <button type="submit" id="btnGuardar">Guardar</button>
           </div>
         </form>
       </div>
@@ -451,6 +477,7 @@
       document.getElementById('loginPass').value = '';
     }
 
+    // Login
     document.getElementById('formLogin').addEventListener('submit', async (e) => {
       e.preventDefault();
       const errorEl = document.getElementById('loginError');
@@ -479,6 +506,7 @@
       }
     });
 
+    // Crear nueva venta
     document.getElementById('formVenta').addEventListener('submit', async (e) => {
       e.preventDefault();
       const venta = {
@@ -489,12 +517,9 @@
         precio_unitario: Number(document.getElementById('precio_unitario').value)
       };
 
-      const url = editandoId ? `${API}/${editandoId}` : API;
-      const method = editandoId ? 'PUT' : 'POST';
-
       try {
-        const res = await fetch(url, {
-          method,
+        const res = await fetch(API, {
+          method: 'POST',
           headers: headersAuth(),
           body: JSON.stringify(venta)
         });
@@ -504,37 +529,57 @@
           alert('Error al guardar: ' + (errData.error || res.statusText));
           return;
         }
-        cancelarEdicion();
+        e.target.reset();
+        document.getElementById('cantidad').value = 1;
+        ponerFechaHoy();
         cargarVentas();
       } catch (err) {
         alert('Error de conexión: ' + err.message);
       }
     });
 
+    // Activar edición en la misma fila
     function iniciarEdicion(id) {
-      const v = ventasCache.find(item => item.id === id);
-      if (!v) return;
       editandoId = id;
-      document.getElementById('tituloForm').textContent = 'Editar Venta';
-      document.getElementById('btnGuardar').textContent = 'Actualizar';
-      document.getElementById('btnCancelar').classList.remove('oculto');
-
-      document.getElementById('fecha').value = v.fecha;
-      document.getElementById('tipo').value = v.tipo;
-      document.getElementById('concepto').value = v.concepto;
-      document.getElementById('cantidad').value = v.cantidad;
-      document.getElementById('precio_unitario').value = v.precio_unitario;
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      renderTabla();
     }
 
     function cancelarEdicion() {
       editandoId = null;
-      document.getElementById('formVenta').reset();
-      document.getElementById('tituloForm').textContent = 'Nueva Venta';
-      document.getElementById('btnGuardar').textContent = 'Guardar';
-      document.getElementById('btnCancelar').classList.add('oculto');
-      document.getElementById('cantidad').value = 1;
-      ponerFechaHoy();
+      renderTabla();
+    }
+
+    async function guardarEdicionInline(id) {
+      const venta = {
+        fecha: document.getElementById(`edit-fecha-${id}`).value,
+        tipo: document.getElementById(`edit-tipo-${id}`).value,
+        concepto: document.getElementById(`edit-concepto-${id}`).value.trim(),
+        cantidad: Number(document.getElementById(`edit-cantidad-${id}`).value),
+        precio_unitario: Number(document.getElementById(`edit-precio-${id}`).value)
+      };
+
+      if (!venta.fecha || !venta.concepto || venta.cantidad < 1 || venta.precio_unitario < 0) {
+        alert('Verifica que todos los campos tengan valores válidos.');
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API}/${id}`, {
+          method: 'PUT',
+          headers: headersAuth(),
+          body: JSON.stringify(venta)
+        });
+        if (res.status === 401) return cerrarSesion();
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          alert('Error al actualizar: ' + (errData.error || res.statusText));
+          return;
+        }
+        editandoId = null;
+        cargarVentas();
+      } catch (err) {
+        alert('Error de conexión: ' + err.message);
+      }
     }
 
     async function eliminarVenta(id) {
@@ -555,29 +600,43 @@
       }
     }
 
-    async function cargarVentas() {
-      const inicio = document.getElementById('inicio').value;
-      const fin = document.getElementById('fin').value;
-      const url = (inicio && fin) ? `${API}?inicio=${inicio}&fin=${fin}` : API;
+    function renderTabla() {
+      const tbody = document.getElementById('tablaVentas');
+      tbody.innerHTML = '';
+      let suma = 0;
 
-      try {
-        const res = await fetch(url, { headers: headersAuth() });
-        if (res.status === 401) return cerrarSesion();
-        if (!res.ok) throw new Error('Error al cargar ventas');
+      if (ventasCache.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-msg">No hay ventas registradas para mostrar.</td></tr>`;
+        document.getElementById('totalGeneral').textContent = 'Total: S/ 0.00';
+        return;
+      }
 
-        ventasCache = await res.json();
-        const tbody = document.getElementById('tablaVentas');
-        tbody.innerHTML = '';
-        let suma = 0;
+      ventasCache.forEach(v => {
+        suma += Number(v.total);
 
-        if (ventasCache.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="7" class="empty-msg">No hay ventas registradas para mostrar.</td></tr>`;
-          document.getElementById('totalGeneral').textContent = 'Total: S/ 0.00';
-          return;
-        }
-
-        ventasCache.forEach(v => {
-          suma += Number(v.total);
+        if (v.id === editandoId) {
+          tbody.innerHTML += `
+            <tr class="editando">
+              <td><input type="date" id="edit-fecha-${v.id}" class="inline-input" value="${v.fecha}" /></td>
+              <td>
+                <select id="edit-tipo-${v.id}" class="inline-input">
+                  <option value="Producto" ${v.tipo === 'Producto' ? 'selected' : ''}>Producto</option>
+                  <option value="Servicio" ${v.tipo === 'Servicio' ? 'selected' : ''}>Servicio</option>
+                </select>
+              </td>
+              <td><input type="text" id="edit-concepto-${v.id}" class="inline-input" value="${v.concepto.replace(/"/g, '&quot;')}" /></td>
+              <td><input type="number" id="edit-cantidad-${v.id}" class="inline-input" min="1" value="${v.cantidad}" style="width:70px;" /></td>
+              <td><input type="number" id="edit-precio-${v.id}" class="inline-input" step="0.01" min="0" value="${Number(v.precio_unitario).toFixed(2)}" style="width:90px;" /></td>
+              <td><strong>S/ ${Number(v.total).toFixed(2)}</strong></td>
+              <td>
+                <div class="acciones">
+                  <button type="button" class="guardar-inline" onclick="guardarEdicionInline(${v.id})">Guardar</button>
+                  <button type="button" class="cancelar-inline" onclick="cancelarEdicion()">Cancelar</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        } else {
           const badgeClass = v.tipo === 'Producto' ? 'badge-producto' : 'badge-servicio';
           tbody.innerHTML += `
             <tr>
@@ -595,9 +654,25 @@
               </td>
             </tr>
           `;
-        });
+        }
+      });
 
-        document.getElementById('totalGeneral').textContent = `Total: S/ ${suma.toFixed(2)}`;
+      document.getElementById('totalGeneral').textContent = `Total: S/ ${suma.toFixed(2)}`;
+    }
+
+    async function cargarVentas() {
+      const inicio = document.getElementById('inicio').value;
+      const fin = document.getElementById('fin').value;
+      const url = (inicio && fin) ? `${API}?inicio=${inicio}&fin=${fin}` : API;
+
+      try {
+        const res = await fetch(url, { headers: headersAuth() });
+        if (res.status === 401) return cerrarSesion();
+        if (!res.ok) throw new Error('Error al cargar ventas');
+
+        ventasCache = await res.json();
+        editandoId = null;
+        renderTabla();
       } catch (err) {
         console.error(err);
       }
